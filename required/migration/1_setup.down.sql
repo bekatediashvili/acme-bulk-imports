@@ -1,0 +1,3 @@
+DROP TABLE IF EXISTS entry;
+DROP TABLE IF EXISTS file_status_history;
+DROP TABLE IF EXISTS file;

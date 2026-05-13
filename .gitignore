@@ -1,0 +1,13 @@
+*.exe
+*.test
+*.out
+coverage.html
+go.work
+go.work.sum
+.idea/
+.vscode/
+*.swp
+.env
+.env.local
+.DS_Store
+acme-imports

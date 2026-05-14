@@ -12,6 +12,84 @@ implementation of the pattern.
 
 ---
 
+## In plain English
+
+Imports is the platform's bulk data-loading service. Operators upload
+large spreadsheets — new books, customer lists, daily orders, inventory
+adjustments — and the imports service turns each row into the right kind
+of record in the platform, in the background, without anyone having to
+click through admin screens.
+
+The service checks the file before it processes anything, runs each row
+independently so a single bad row never blocks the rest of the upload,
+and produces a clear report of what worked and what failed. Everything
+is also retry-safe, so an operator can re-upload the same file without
+double-charging or duplicating records.
+
+In short: it is the way operators get large amounts of data into the
+platform reliably, quickly, and visibly.
+
+## TL;DR
+
+- **What it is.** A bulk-import service for catalog, customer, order and
+  inventory data.
+- **Why it exists.** The old admin-screen workflow does not scale and
+  hides errors when something goes wrong.
+- **What you get.** Header validation up front, per-row processing,
+  per-row retry, automatic stuck-row recovery, and a Slack notification
+  with the success / failure summary at the end.
+
+---
+
+## How to upload a file
+
+Step-by-step for an operator running an import from the Acme Console:
+
+1. Open the **Imports** tab and click **Start a new import**.
+2. Choose the import type — **Books**, **Customers**, **Orders** or
+   **Inventory** — so the right column rules are applied to your file.
+3. Download the matching CSV template using the **Download template**
+   button. The template has the exact header row the import service
+   accepts; do not rename or reorder columns.
+4. Fill in the template in your spreadsheet tool, save as **CSV (UTF-8)**,
+   and keep each file under **50,000 rows / 25 MB**. Split larger
+   exports into multiple files.
+5. Drag the file into the upload area, or click **Browse** to pick it.
+   The console shows a checksum next to the filename — uploading the
+   same file twice is safe, the second upload is skipped automatically.
+6. Click **Validate**. The service checks the header row and a sample of
+   the data; any errors are shown inline so you can fix the file before
+   processing begins.
+7. Click **Start import**. The progress bar updates as rows complete.
+   You can close the tab — the import keeps running on the server.
+8. When the import finishes you receive a Slack notification in
+   **#imports-status** with the success and failure counts and a link
+   back to the run. Failed rows can be downloaded as a CSV from the
+   **Failures** tab and re-uploaded after fixing.
+
+If a row gets stuck for more than 15 minutes the janitor sweeper
+automatically retries it; you do not need to do anything.
+
+## How to add a new import type
+
+Step-by-step for an engineer adding a new import type to the service:
+
+1. Add the new value to the `FileType` enum in `domain/file.go` and add
+   the matching SNS topic name to `config/topics.yaml`.
+2. Create a new strategy package under `interfaces/strategies/<your-type>/`
+   that implements the `EntryStrategy` interface (`Validate`, `Apply`,
+   `OnFailure`). Copy `book_import` as the starting template.
+3. Wire the strategy into `cmd/consumer/main.go` so the generic consumer
+   knows which strategy to dispatch for the new type.
+4. Add a CSV header schema to `domain/schemas/<your-type>.go` — this is
+   what the validator uses before processing starts.
+5. Add a `*_test.go` next to your strategy with at least one happy-path
+   test and one validation-failure test.
+6. Run `make test && make lint`. Open a PR titled
+   `feat(imports): add <your-type>`.
+
+---
+
 ## Architecture in one picture
 
 ```
